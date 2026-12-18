@@ -1,16 +1,17 @@
-# How Rings a Bell was measured
+# Bench: how Rings a Bell was measured
 
 Two questions, on one person's real pi sessions:
 
 1. **Locating.** Given a request that needs earlier work, does the method put the session that holds it first?
 2. **Answering.** Does a pi agent with the method answer the request correctly, and at what cost?
 
-The sessions are private, so the data stays outside this repo (`~/.cache/rings-a-bell-eval`). The scripts are here.
+The numbers below come from one person's sessions, which stay private. The scripts here rebuild the whole pipeline
+on yours: see [Run it on your own sessions](#run-it-on-your-own-sessions).
 
 ## Data
 
-- **Haystack.** Every pi session on the machine started before 18 Dec 2026 16:49 UTC: 1,360 sessions, 2.4 GB of
-  `.jsonl`, cloned to a frozen copy so nothing written during the eval can leak in.
+- **Haystack.** Every pi session on the machine on 18 Dec 2026: 1,360 sessions, 2.4 GB of `.jsonl`, copied once
+  (`freeze.ts`) so nothing written during the bench can leak in.
 - **Requests.** 180 target sessions, sampled with a fixed seed from the 1,149 that are 20 KB or more and were not run
   from a temporary directory. For each target, a writer model (Claude Sonnet 5.5) wrote two requests a user might make
   in a new session days later, plus a reference answer:
@@ -24,7 +25,7 @@ The sessions are private, so the data stays outside this repo (`~/.cache/rings-a
   phrases. 357 of the 360 requests came back usable.
 - **Keyword queries.** The keyword tools were also given the query an agent would type into them. A separate call
   wrote it from the request alone, without seeing the session.
-- **Split.** The first 30 targets (60 requests) were a probe set, used to build and tune. Every number below comes
+- **Split.** The first sixth of the targets (30, so 60 requests) were a probe set, used to build and tune. Every number below comes
   from the other **150 targets (297 requests)**. Settings chosen on the probe set: 64 cards a Drex request (16, 32 and
   64 were within noise), a second stage over the top 8 sessions (16 found no more at twice the cost), parts of 2,000
   characters, at most 40 a session (reading whole long sessions cost 5 times the tokens), and a session's score as the
@@ -44,7 +45,7 @@ The sessions are private, so the data stays outside this repo (`~/.cache/rings-a
 | `rings-a-bell` | The `past_sessions` tool's own code path (`src/locate.ts`): stage 1, then Drex reads the top 8 sessions' digests in parts. |
 
 The two pi extensions were installed from npm into `~/.cache/rings-a-bell-eval/baselines` and run through their own
-indexers and search functions (`eval/baselines/`), against the frozen haystack.
+indexers and search functions (`baselines/`), against the frozen haystack.
 
 ## Results: locating
 
@@ -104,17 +105,24 @@ and 37% of `pi-sessions`'. Drex was $0.020 of Rings a Bell's $0.081.
 - Drex's rate limits shape the design: 64 cards a request keeps a lookup over 1,360 sessions to 22 requests, inside a
   free account's 120 a minute.
 
-## Reproduce
+## Run it on your own sessions
+
+Everything here is reusable: none of our sessions ship with the repo, and none are needed. Point a coding agent at
+[AGENTS.md](AGENTS.md) and it will freeze your pi sessions, write requests from them, run every method and report your
+numbers. By hand:
 
 ```bash
-node eval/queries.ts                         # requests, fixed seed
-node eval/locate.ts heldout <method>...      # rankings, one file per method
-node eval/score.ts heldout                   # the tables above
-node eval/e2e.ts run <arm> [concurrency]     # raw | rings-a-bell | pi-sessions
-node eval/e2e.ts judge <arm> [model]
+node bench/freeze.ts                          # 0. frozen copy of your pi sessions
+sh bench/baselines/setup.sh                   # 1. pi-sessions and pi-hermes-memory, with their own indexes
+node bench/queries.ts                         # 2. requests and reference answers, fixed seed
+node bench/locate.ts heldout hermes pi-sessions pi-sessions-nl vector-cards vector-chunks drex-cards rings-a-bell
+node bench/score.ts heldout                   # 3. the locating tables
+node bench/e2e.ts run raw 4                   # 4. the answering runs, one arm at a time
+node bench/e2e.ts run pi-sessions 4
+node bench/e2e.ts run rings-a-bell 2
+node bench/e2e.ts judge raw                   #    and so on for each arm, then a second judge:
+node bench/e2e.ts judge raw google/gemini-3.6-flash
+node bench/e2e.ts report google/gemini-3.6-flash
 ```
 
-Set `RAB_EVAL_DIR` to put the data elsewhere. For the baselines, run `npm install pi-sessions@0.25.1
-pi-hermes-memory@0.13.0` in `$RAB_EVAL_DIR/baselines`, copy `eval/baselines/*.ts` there, copy each package's source
-out of `node_modules` (`extensions/` to `ps-src/`, `src/` to `hm-src/`; Node will not strip types inside
-`node_modules`), and build the indexes with `ps-index.ts` and `hm.ts index`.
+Data goes to `~/.cache/rings-a-bell-eval`, or `RAB_EVAL_DIR`. It quotes your sessions: keep it to yourself.

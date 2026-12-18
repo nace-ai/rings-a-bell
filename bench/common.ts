@@ -1,4 +1,4 @@
-/** Shared by the eval scripts. Data lives outside the repo: it quotes private sessions. */
+/** Shared by the bench scripts. Data lives outside the repo, in RAB_EVAL_DIR: it quotes your private sessions. */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';

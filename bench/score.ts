@@ -1,6 +1,6 @@
 /** Step 3: did each method put the target session at the top? Hit@k and MRR, in all sessions and in the target's
  * project (sessions started in its directory or below), with 95% bootstrap intervals over requests.
- * Usage: node eval/score.ts <split> [method...] */
+ * Usage: node bench/score.ts <split> [method...] */
 import { join } from 'node:path';
 import { refresh } from '../src/ledger.ts';
 import { DATA, LEDGER, readJsonl, rng, SESSIONS } from './common.ts';

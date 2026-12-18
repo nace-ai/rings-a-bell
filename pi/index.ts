@@ -82,7 +82,7 @@ export default function ringsABell(pi: ExtensionAPI) {
   pi.registerTool({
     name: 'past_sessions',
     label: 'past sessions',
-    // The wording below is what eval/README.md measured; re-run the e2e eval after changing it.
+    // The wording below is what bench/README.md measured; run bench/e2e.ts again after changing it.
     description: 'Find the earlier pi sessions that hold what you need, asked in words. Drex reads a short card of every past ' +
       'session and returns the few that matter, each with a digest (the session as searchable text) and its raw .jsonl.',
     promptSnippet: 'Find the earlier pi sessions relevant to a request; then search their digests yourself',

@@ -2,15 +2,15 @@
  * runs. A writer model reads a neutral rendering of the raw session (tool output included, truncated), not the card
  * or the digest. A separate call, which never sees the session, turns each request into the keyword query an agent
  * would type into a search tool.
- * Usage: node eval/queries.ts */
+ * Usage: node bench/queries.ts */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sessions } from '../src/ledger.ts';
 import { appendJsonl, chat, DATA, pool, readJsonl, rng, SESSIONS, usage } from './common.ts';
 
 const WRITER = 'anthropic/claude-sonnet-5.5';
-const TARGETS = 180;
-const PROBE = 30; // targets whose requests are used to build and tune; the rest are held out
+const TARGETS = 180; // fewer if the haystack has fewer candidates
+const PROBE = 1 / 6; // share of targets whose requests are used to build and tune; the rest are held out
 const OUT = join(DATA, 'queries.jsonl');
 
 const textOf = (c: any): string => typeof c === 'string' ? c
@@ -87,11 +87,12 @@ export async function main() {
     .filter((f) => !/^\/(private|tmp|var)\//.test(JSON.parse(readFileSync(f.path, 'utf8').split('\n', 1)[0]).cwd ?? ''));
   for (let i = candidates.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [candidates[i], candidates[j]] = [candidates[j], candidates[i]]; }
   const targets = candidates.slice(0, TARGETS);
+  const probe = Math.round(targets.length * PROBE);
   const where = targets.map(() => 0.15 + 0.7 * random()); // drawn in order, so the windows do not depend on timing
   console.log(`${candidates.length} candidate sessions, ${targets.length} targets`);
   await pool(targets, 8, async (f, i) => {
     const key = f.path.split('/').at(-1)!.replace(/\.jsonl$/, '');
-    const split = i < PROBE ? 'probe' : 'heldout';
+    const split = i < probe ? 'probe' : 'heldout';
     const { blocks, header } = render(f.path);
     const at = Math.floor(where[i] * blocks.length);
     for (const kind of ['topic', 'detail'] as const) {

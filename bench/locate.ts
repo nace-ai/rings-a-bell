@@ -1,5 +1,5 @@
 /** Step 2: every method ranks the frozen haystack's sessions for every request. One file per method in data/runs/.
- * Usage: node eval/locate.ts <split: probe|heldout|all> <method>... */
+ * Usage: node bench/locate.ts <split: probe|heldout|all> <method>... */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,11 +11,13 @@ import { appendJsonl, DATA, LEDGER, pool, readJsonl, SESSIONS, W } from './commo
 const RUNS = join(DATA, 'runs');
 const BASE = join(W, 'baselines');
 const TOP = 300;
+/** Drex requests a minute to stay under: a paid account allows 1,200, a free one 120. */
+const RPM = Number(process.env.RAB_DREX_RPM ?? 1000);
 const key = (path: string) => path.split('/').at(-1)!.replace(/\.jsonl$/, '');
 
 type Ranker = (qs: any[], entries: Entry[]) => Promise<{ qid: string; ranked: string[]; ms: number; tokens?: number; error?: string }[]>;
 
-/** A baseline's own code, run where its dependencies are installed (see eval/README.md). */
+/** A baseline's own code, run where its dependencies are installed (see bench/baselines/setup.sh). */
 function external(script: string, args: string[], field: 'keywords' | 'request', toKey: (r: string) => string | undefined): Ranker {
   return async (qs) => {
     const input = qs.map((q) => JSON.stringify({ qid: q.qid, query: q[field] })).join('\n');
@@ -83,9 +85,8 @@ function drex(card: (e: Entry, q: any) => string, perRequest?: number): Ranker {
         out.push({ qid: q.qid, ranked: ranked.slice(0, TOP).map((r) => r.key), p: ranked.slice(0, TOP).map((r) => +r.p.toFixed(4)), ms: Math.round(performance.now() - t), tokens: usage.inputTokens });
       } catch (e) { out.push({ qid: q.qid, ranked: [], ms: 0, error: String(e).slice(0, 200) }); }
       process.stderr.write('.');
-      // stay under a paid account's 1,200 requests a minute
       const requests = Math.ceil(entries.length / (perRequest ?? 64));
-      await new Promise((go) => setTimeout(go, Math.max(0, (requests / 1000) * 60_000 - (performance.now() - t))));
+      await new Promise((go) => setTimeout(go, Math.max(0, (requests / RPM) * 60_000 - (performance.now() - t))));
     }
     return out;
   };
@@ -111,7 +112,7 @@ function stage2(k: number, read: (e: Entry, q: any) => { key: string; card: stri
         out.push({ qid: q.qid, ranked: [...top.map(([sk]) => sk), ...rest], p: top.map(([, p]) => +p.toFixed(4)),
           p1: s1.ranked.slice(0, k).map((sk: string, i: number) => [sk, s1.p[i]]), part: ranked.slice(0, 5).map((r) => [r.key, +r.p.toFixed(4)]),
           ms: Math.round(performance.now() - t), tokens: usage.inputTokens });
-        await new Promise((go) => setTimeout(go, Math.max(0, (usage.requests / 1000) * 60_000 - (performance.now() - t))));
+        await new Promise((go) => setTimeout(go, Math.max(0, (usage.requests / RPM) * 60_000 - (performance.now() - t))));
       } catch (e) { out.push({ qid: q.qid, ranked: [], ms: 0, error: String(e).slice(0, 200) }); }
       process.stderr.write(':');
     }
@@ -142,7 +143,7 @@ const ringsABell: Ranker = async (qs, entries) => {
       const { found, usage } = await locate(q.request, entries, { cwd: q.cwd, now: new Date('2026-12-18') });
       out.push({ qid: q.qid, ranked: found.slice(0, TOP).map((f) => f.entry.key), p: found.slice(0, 20).map((f) => +f.p.toFixed(4)),
         parts: found.slice(0, 5).map((f) => f.parts.map((x) => x.raw)), ms: Math.round(performance.now() - t), tokens: usage.inputTokens });
-      await new Promise((go) => setTimeout(go, Math.max(0, (usage.requests / 1000) * 60_000 - (performance.now() - t))));
+      await new Promise((go) => setTimeout(go, Math.max(0, (usage.requests / RPM) * 60_000 - (performance.now() - t))));
     } catch (e) { out.push({ qid: q.qid, ranked: [], ms: 0, error: String(e).slice(0, 200) }); }
     process.stderr.write('*');
   }

@@ -12,6 +12,8 @@ model or rewritten. Across hundreds of sessions the agent needs one thing it can
 to open. Drex reads a short card of every session, then the likeliest few in parts, and points to the sessions and
 lines that matter. From there the agent reads the session itself.
 
+An example of the flow:
+
 ```
 you   ▸ what did we decide about the retry budget for the upload worker?
 agent ▸ past_sessions("retry budget decision for the upload worker")
@@ -22,8 +24,8 @@ agent ▸ read …/2026-11-03…md  offset 212        ← the agent's own search
 
 ## Results
 
-Measured on one person's 1,360 real pi sessions (2.4 GB), with 297 held-out requests written from 150 of them. Each
-method had to rank the session that holds the answer first. Full method: [eval/README.md](eval/README.md).
+1,360 real pi sessions, 297 held-out requests written from 150 of them. Which method puts the session that holds
+the answer first? Method, intervals and how to run it on your own sessions: [bench/](bench/README.md).
 
 | Method | Right session first | In the top 5 | Time a lookup |
 |---|---|---|---|
@@ -32,22 +34,17 @@ method had to rank the session that holds the answer first. Full method: [eval/R
 | Embeddings over every session, in chunks | 58% | 81% | 27 ms once the request is embedded |
 | **Rings a Bell** | **75%** | **86%** | 5.1 s, about $0.02 |
 
-¹ Given the request as written. Given the keyword query an agent would type, 22% and 32% in 0.3 s.
+¹ Given the request as written. Given the keyword query an agent would type: 22% and 32%, in 0.3 s.
 
-On detail requests, one fact from deep inside a session, Rings a Bell put the right session first 63% of the time.
-Embeddings did so 47% of the time and BM25 28%. Within the request's own project, which is the default search, the
-right session came first 79% of the time.
+A pi agent (Claude Sonnet 5.5, read-only tools) answering 99 of those requests, judged by GPT-6 Luna and by Gemini
+3.6 Flash. Each request told the agent to answer from its earlier sessions; how often it calls `past_sessions`
+unprompted is not measured yet.
 
-Then the whole loop: a pi agent (Claude Sonnet 5.5, read-only tools) answered 99 of those requests. With Rings a
-Bell it answered 82 correctly, against 72 searching the raw files on its own and 75 with pi-sessions. It cost $0.08 a
-request, against $0.19 and $0.22, and the slowest tenth took 32 s instead of 64 s and 69 s. A second judge saw a
-smaller gap (89, 84 and 88 correct), so the accuracy gain is uncertain; the cost cut is not.
-
-| With the agent | Correct | Cost a request | Time p50 / p90 |
+| With the agent | Correct (judge 1 / judge 2) | Cost a request | Time p50 / p90 |
 |---|---|---|---|
-| Searching the raw files itself | 72 of 99 | $0.19 | 24 s / 64 s |
-| pi-sessions | 75 of 99 | $0.22 | 22 s / 69 s |
-| **Rings a Bell** | **82 of 99** | **$0.08** | **20 s / 32 s** |
+| Searching the raw files itself | 72 / 84 | $0.19 | 24 s / 64 s |
+| pi-sessions | 75 / 88 | $0.22 | 22 s / 69 s |
+| **Rings a Bell** | **82 / 89** | **$0.08** | **20 s / 32 s** |
 
 ## Quick start
 

@@ -5,7 +5,7 @@ const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.
 /** The package's own name without its npm scope (Drex keeps what is before the first slash), and its version. */
 export const CLIENT = `${manifest.name.replace(/^@[^/]+\//, '')}/${manifest.version}`;
 // Measured on real cards: with 512 questions a request the right session fell from p 0.99 to 0.47. 16, 32 and 64 did
-// equally well (eval/README.md), and 64 keeps a lookup over 1,360 sessions to 22 requests, inside a free account's 120 a minute.
+// equally well (bench/README.md), and 64 keeps a lookup over 1,360 sessions to 22 requests, inside a free account's 120 a minute.
 const PER_REQUEST = 64;
 const PARALLEL = 8; // the console allows 8 requests in flight on a free account, 16 on a paid one
 const RETRIED = new Set([408, 429, 500, 502, 503, 529]);
