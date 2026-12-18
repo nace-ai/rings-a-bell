@@ -1,0 +1,35 @@
+{
+  "name": "@nace-ai/rings-a-bell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Memory for pi that remembers where, not what: Drex picks the past sessions that matter, your agent reads them.",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi",
+    "memory",
+    "drex"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "files": [
+    "pi/",
+    "src/",
+    "LICENSE",
+    "README.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./pi/index.ts"
+    ]
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  }
+}
