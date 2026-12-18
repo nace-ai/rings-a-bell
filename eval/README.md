@@ -1,0 +1,120 @@
+# How Rings a Bell was measured
+
+Two questions, on one person's real pi sessions:
+
+1. **Locating.** Given a request that needs earlier work, does the method put the session that holds it first?
+2. **Answering.** Does a pi agent with the method answer the request correctly, and at what cost?
+
+The sessions are private, so the data stays outside this repo (`~/.cache/rings-a-bell-eval`). The scripts are here.
+
+## Data
+
+- **Haystack.** Every pi session on the machine started before 18 Dec 2026 16:49 UTC: 1,360 sessions, 2.4 GB of
+  `.jsonl`, cloned to a frozen copy so nothing written during the eval can leak in.
+- **Requests.** 180 target sessions, sampled with a fixed seed from the 1,149 that are 20 KB or more and were not run
+  from a temporary directory. For each target, a writer model (Claude Sonnet 5.5) wrote two requests a user might make
+  in a new session days later, plus a reference answer:
+  - **topic:** a request that needs the session's main work (continue it, reuse it, recall its outcome). The writer
+    saw the session's start, its latest summary and its end.
+  - **detail:** a request for one specific fact stated in a window taken at a random point between 15% and 85% of
+    the session. This is the hard case: a decision, cause, number or command buried in the middle.
+
+  The writer read a neutral rendering of the raw session (requests, answers, tool calls and output), not the cards or
+  digests that Rings a Bell builds. It was told to write from memory: name the project, not copy paths, IDs or
+  phrases. 357 of the 360 requests came back usable.
+- **Keyword queries.** The keyword tools were also given the query an agent would type into them. A separate call
+  wrote it from the request alone, without seeing the session.
+- **Split.** The first 30 targets (60 requests) were a probe set, used to build and tune. Every number below comes
+  from the other **150 targets (297 requests)**. Settings chosen on the probe set: 64 cards a Drex request (16, 32 and
+  64 were within noise), a second stage over the top 8 sessions (16 found no more at twice the cost), parts of 2,000
+  characters, at most 40 a session (reading whole long sessions cost 5 times the tokens), and a session's score as the
+  better of its card and its best part.
+- **Relevant.** The target session. Another session that also holds the answer counts as a miss for every method, so
+  the numbers are a lower bound.
+
+## Methods
+
+| Method | What ranks the sessions |
+|---|---|
+| `hermes` | [pi-hermes-memory](https://www.npmjs.com/package/pi-hermes-memory) 0.13.0 `session_search` (default legacy variant), its own code and index: SQLite FTS5 over messages, newest first, 20 results at most. Keyword query. |
+| `pi-sessions` | [pi-sessions](https://www.npmjs.com/package/pi-sessions) 0.25.1 `session_search`, its own code and index: SQLite FTS5 BM25 over 384,657 chunks (requests, answers, commands, tool output), weighted by source, plus recency. Keyword query; `-nl` is the request as written. |
+| `vector-cards` | OpenAI `text-embedding-3-small` over Rings a Bell's cards. |
+| `vector-chunks` | The same embeddings over every session's digest in 2,000-character chunks (26,786 chunks); a session's best chunk decides its place. |
+| `drex-cards` | Drex reads every card once (stage 1 only). |
+| `rings-a-bell` | The `past_sessions` tool's own code path (`src/locate.ts`): stage 1, then Drex reads the top 8 sessions' digests in parts. |
+
+The two pi extensions were installed from npm into `~/.cache/rings-a-bell-eval/baselines` and run through their own
+indexers and search functions (`eval/baselines/`), against the frozen haystack.
+
+## Results: locating
+
+297 held-out requests, ranked among all 1,360 sessions. 95% bootstrap intervals over requests.
+
+| Method | hit@1 | hit@3 | hit@5 | MRR@10 | Latency p50 |
+|---|---|---|---|---|---|
+| `hermes` | 0.121 | 0.158 | 0.185 (0.14–0.23) | 0.146 | 8 ms |
+| `pi-sessions` | 0.219 | 0.276 | 0.316 (0.27–0.37) | 0.258 | 278 ms |
+| `pi-sessions-nl` | 0.347 | 0.428 | 0.428 (0.37–0.48) | 0.386 | 4.0 s |
+| `vector-cards` | 0.475 | 0.582 | 0.657 (0.60–0.71) | 0.548 | 2 ms + embedding |
+| `vector-chunks` | 0.576 | 0.768 | 0.808 (0.76–0.85) | 0.675 | 27 ms + embedding |
+| `drex-cards` | 0.663 | 0.791 | 0.842 (0.80–0.88) | 0.737 | 2.8 s |
+| **`rings-a-bell`** | **0.747** | **0.838** | **0.859 (0.82–0.90)** | **0.796** | 5.1 s (p90 6.5 s) |
+
+By request kind (hit@1): topic 0.866 for Rings a Bell against 0.685 for `vector-chunks` and 0.409 for
+`pi-sessions-nl`; detail 0.628 against 0.466 and 0.284.
+
+Paired against `vector-chunks`, the strongest baseline: hit@1 +0.172 (0.114 to 0.232), hit@5 +0.051 (0.007 to 0.094).
+The second stage adds hit@1 +0.084 (0.054 to 0.118) over `drex-cards`, mostly on detail requests (0.514 to 0.628).
+
+Within the target's own project (what `past_sessions` searches by default), hit@1 is 0.785 for Rings a Bell, 0.670
+for `vector-chunks` and 0.444 for `pi-sessions-nl`.
+
+A lookup over all 1,360 sessions read about 510,000 Drex input tokens (p50), about $0.02.
+
+## Results: answering
+
+99 held-out requests: both requests of 50 held-out targets drawn with a fixed seed (one had only one). The agent is
+pi with Claude Sonnet 5.5, started in an empty directory with read-only tools (`read`, `grep`, `find`, `ls`) and told
+where its sessions are. The arms differ only in the memory tool:
+
+- `raw`: none. The agent searches the session files itself, as in the paper.
+- `pi-sessions`: its `session_search` and `session_recall`. Recall runs its own model; that cost is counted.
+- `rings-a-bell`: `past_sessions`. Drex's cost is counted.
+
+GPT-6 Luna judged each answer against the reference answer. Gemini 3.6 Flash judged them again; the two agreed on 87%
+to 93% of answers.
+
+| Arm | Correct (GPT-6 Luna) | Correct (Gemini 3.6 Flash) | Cost a request | Time p50 / p90 | Agent tokens p50 |
+|---|---|---|---|---|---|
+| `raw` | 72 (64–82%) | 84 | $0.193 | 24 s / 64 s | 170k |
+| `pi-sessions` | 75 (67–84%) | 88 | $0.222 | 22 s / 69 s | 134k |
+| **`rings-a-bell`** | **82 (76–90%)** | **89** | **$0.081** | **20 s / 32 s** | **42k** |
+
+Paired against `raw`: +10.1 points (1.0 to 19.2) with GPT-6 Luna and +5.1 (−2.0 to 13.1) with Gemini 3.6 Flash.
+Against `pi-sessions`: +7.1 (−2.0 to 16.2) and +1.0 (−7.1 to 9.1). The accuracy gain is likely against `raw` and not
+shown against `pi-sessions`. The cost cut is clear: $0.112 less a request than `raw` (0.076 to 0.152), 42% of its cost,
+and 37% of `pi-sessions`'. Drex was $0.020 of Rings a Bell's $0.081.
+
+## Limits
+
+- One person's sessions, mostly in a few repositories. Requests and reference answers were written by a model.
+- A fact that changed later (a PR merged after the target session) can make a correct, newer answer count as wrong.
+- `vector-*` needs an embeddings key and its index; `hermes` and `pi-sessions` are run as shipped, with their
+  defaults. Other settings may do better.
+- Drex's rate limits shape the design: 64 cards a request keeps a lookup over 1,360 sessions to 22 requests, inside a
+  free account's 120 a minute.
+
+## Reproduce
+
+```bash
+node eval/queries.ts                         # requests, fixed seed
+node eval/locate.ts heldout <method>...      # rankings, one file per method
+node eval/score.ts heldout                   # the tables above
+node eval/e2e.ts run <arm> [concurrency]     # raw | rings-a-bell | pi-sessions
+node eval/e2e.ts judge <arm> [model]
+```
+
+Set `RAB_EVAL_DIR` to put the data elsewhere. For the baselines, run `npm install pi-sessions@0.25.1
+pi-hermes-memory@0.13.0` in `$RAB_EVAL_DIR/baselines`, copy `eval/baselines/*.ts` there, copy each package's source
+out of `node_modules` (`extensions/` to `ps-src/`, `src/` to `hm-src/`; Node will not strip types inside
+`node_modules`), and build the indexes with `ps-index.ts` and `hm.ts index`.

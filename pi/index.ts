@@ -1,10 +1,11 @@
-// rings-a-bell in pi: a `past_sessions` tool. Drex reads one card per past session and says which ones matter; the
-// agent then reads those sessions itself. Cards are built without a model: at startup for every session not yet in
-// the ledger, and for this session once it sits idle and when it closes.
+// rings-a-bell in pi: a `past_sessions` tool. Drex reads one card per past session, then the likeliest few in parts,
+// and says which sessions matter and where to look; the agent then reads them itself. Cards and digests are built
+// without a model: at startup for every session not yet in the ledger, and for this one when idle and when it closes.
 import { statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { rank } from '../src/drex.ts';
+import { type Found, locate } from '../src/locate.ts';
 import { type Entry, refresh, update } from '../src/ledger.ts';
 
 const IDLE_MS = 60_000;
@@ -13,22 +14,31 @@ const RELEVANT = 0.5;
 
 /** pi keeps sessions in one folder per working directory (`--<path>--`) under a root; the ledger sits beside the root. */
 export function places(sessionDir: string) {
-  const root = /^--.*--$/.test(basename(sessionDir)) ? dirname(sessionDir) : sessionDir;
+  const agent = (process.env.PI_CODING_AGENT_DIR || join(homedir(), '.pi', 'agent')).replace(/^~(?=$|\/)/, homedir());
+  const dir = sessionDir || process.env.PI_CODING_AGENT_SESSION_DIR || join(agent, 'sessions'); // an ephemeral session has none
+  const root = /^--.*--$/.test(basename(dir)) ? dirname(dir) : dir;
   return { root, ledger: join(dirname(root), 'rings-a-bell') };
 }
 
-export function format(found: { entry: Entry; p: number }[], best: number, scope: string): string {
+export function format(found: Found[], best: number, scope: string, root: string): string {
+  const yourself = `search every session yourself: rg -l '<words>' ${root}`;
   if (!found.length) {
     return `No past session looks relevant (best p ${best.toFixed(2)}, scope ${scope}).` +
-      (scope === 'project' ? ' Try scope "all" if the work may have happened in another directory.' : '');
+      (scope === 'project' ? ' Try scope "all" if the work may have happened in another directory, or' : ' To be sure,') + ` ${yourself}`;
   }
-  const blocks = found.map(({ entry: e, p }, i) =>
-    `${i + 1}. p ${p.toFixed(2)} · ${e.name ?? ''}\n${e.card}\ndigest: ${e.digest}\nraw: ${e.path}`);
+  const blocks = found.map(({ entry: e, p, parts }, i) => [
+    `${i + 1}. p ${p.toFixed(2)}`,
+    e.card,
+    parts.length && `look first: ${parts.map((x) => `digest lines ${x.from}–${x.to} (raw ${x.raw})`).join(', then ')}`,
+    `digest: ${e.digest}`,
+    `raw: ${e.path}`,
+  ].filter(Boolean).join('\n'));
   return [
-    `${found.length} past session${found.length > 1 ? 's' : ''} look relevant (Drex's probability p):`,
+    `${found.length} past session${found.length > 1 ? 's look' : ' looks'} relevant (p: Drex's probability that the session holds what you need):`,
     ...blocks,
-    'The digest is the session as text: requests, answers, one line per tool call (thinking and tool output dropped). ' +
-    'Search it with rg -n, then read around the hits. L<n> is the line in the raw .jsonl; read that line for a tool call\'s full output.',
+    'The digest is the session as text: requests, answers, one line per tool call; thinking and tool output are dropped. ' +
+    'Read the digest lines named above (read with offset and limit), or rg -n it. Each digest line starts with L<n>, its line in the raw .jsonl: ' +
+    `read that raw line for a tool call's full output. If none of these has it, ${yourself}`,
   ].join('\n\n');
 }
 
@@ -72,6 +82,7 @@ export default function ringsABell(pi: ExtensionAPI) {
   pi.registerTool({
     name: 'past_sessions',
     label: 'past sessions',
+    // The wording below is what eval/README.md measured; re-run the e2e eval after changing it.
     description: 'Find the earlier pi sessions that hold what you need, asked in words. Drex reads a short card of every past ' +
       'session and returns the few that matter, each with a digest (the session as searchable text) and its raw .jsonl.',
     promptSnippet: 'Find the earlier pi sessions relevant to a request; then search their digests yourself',
@@ -89,21 +100,22 @@ export default function ringsABell(pi: ExtensionAPI) {
     } as any,
 
     async execute(_id, params: { request: string; scope?: 'project' | 'all' }, signal, onUpdate, ctx) {
-      const scope = params.scope ?? 'project';
+      let scope = params.scope ?? 'project';
       onUpdate?.({ content: [{ type: 'text', text: 'reading the ledger…' }], details: {} });
       const self = basename(ctx.sessionManager.getSessionFile() ?? '', '.jsonl');
-      const entries = (await refreshAll(ctx)).filter((e) => e.key !== self &&
-        (scope === 'all' || e.cwd === ctx.cwd || e.cwd.startsWith(ctx.cwd + '/')));
-      if (!entries.length) return { content: [{ type: 'text', text: format([], 0, scope) }], details: { scope, sessions: 0 } };
+      const { root } = places(ctx.sessionManager.getSessionDir());
+      const others = (await refreshAll(ctx)).filter((e) => e.key !== self);
+      let entries = scope === 'all' ? others : others.filter((e) => e.cwd === ctx.cwd || e.cwd.startsWith(ctx.cwd + '/'));
+      if (!entries.length && scope === 'project') { scope = 'all'; entries = others; } // nothing was done here before
+      if (!entries.length) return { content: [{ type: 'text', text: format([], 0, scope, root) }], details: { scope, sessions: 0 } };
       onUpdate?.({ content: [{ type: 'text', text: `Drex is reading ${entries.length} session cards…` }], details: {} });
       const started = performance.now();
-      // shortcut: every card in scope is scored on each lookup (1,361 cards: 3.4 s, 388k tokens); past a few thousand
-      // sessions, cut the candidates first (recency or keywords) before Drex.
-      const { ranked, usage } = await rank(params.request, entries.map((e) => ({ key: e.key, card: e.card })), { cwd: ctx.cwd, signal });
-      const byKey = new Map(entries.map((e) => [e.key, e]));
-      const found = ranked.filter((r) => r.p >= RELEVANT).slice(0, SHOWN).map((r) => ({ entry: byKey.get(r.key)!, p: r.p }));
-      const details = { scope, sessions: entries.length, ...usage, ms: Math.round(performance.now() - started), found: found.map((f) => [f.entry.key, f.p]) };
-      return { content: [{ type: 'text', text: format(found, ranked[0]?.p ?? 0, scope) }], details };
+      // shortcut: every card in scope is read on each lookup (1,360 sessions: about 510k Drex tokens, 5 s); past a few
+      // thousand sessions, cut the candidates first (recency or keywords) before Drex.
+      const located = await locate(params.request, entries, { cwd: ctx.cwd, signal });
+      const found = located.found.filter((f) => f.p >= RELEVANT).slice(0, SHOWN);
+      const details = { scope, sessions: entries.length, ...located.usage, ms: Math.round(performance.now() - started), found: found.map((f) => [f.entry.key, f.p]) };
+      return { content: [{ type: 'text', text: format(found, located.found[0]?.p ?? 0, scope, root) }], details };
     },
   });
 

@@ -11,6 +11,7 @@ const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.
 const { build } = await import('../src/card.ts');
 const { refresh } = await import('../src/ledger.ts');
 const { rank, CLIENT } = await import('../src/drex.ts');
+const { parts } = await import('../src/locate.ts');
 const extension = await import('../pi/index.ts');
 
 const line = (o: object) => JSON.stringify(o) + '\n';
@@ -78,11 +79,11 @@ test('ledger rebuilds only what changed and forgets deleted sessions', async () 
   assert.ok(!existsSync(join(ledger, 'a.json')) && !existsSync(join(ledger, 'a.md')));
 });
 
-test('Drex: 16 questions a request, ranked by probability, invalid scores refused', async () => {
-  const cards = Array.from({ length: 40 }, (_, i) => ({ key: 'k' + i, card: i === 33 ? 'upload test' : 'other' }));
+test('Drex: 64 questions a request, ranked by probability, invalid scores refused', async () => {
+  const cards = Array.from({ length: 150 }, (_, i) => ({ key: 'k' + i, card: i === 33 ? 'upload test' : 'other' }));
   const d = drex((c) => (c.includes('upload') ? 0.9 : 0.1));
   const { ranked, usage } = await rank('upload', cards, { cwd: '/repo', fetch: d.fetch });
-  assert.deepEqual(d.bodies.map((b) => Object.keys(b.questions).length), [16, 16, 8]);
+  assert.deepEqual(d.bodies.map((b) => Object.keys(b.questions).length), [64, 64, 22]);
   assert.equal(ranked[0].key, 'k33');
   assert.deepEqual(usage, { requests: 3, inputTokens: 30 });
   await assert.rejects(rank('x', cards.slice(0, 1), { cwd: '/', fetch: drex(() => 2).fetch }), /invalid score/);
@@ -102,7 +103,8 @@ test('tool: this session left out, project scope by directory, digests and raw p
   const project = await tool.execute('1', { request: 'upload test' }, undefined, undefined, ctx);
   assert.equal(project.details.sessions, 1);
   const text = project.content[0].text;
-  assert.match(text, /1 past session look relevant/);
+  assert.match(text, /1 past session looks relevant/);
+  assert.match(text, /look first: digest lines 1–\d+ \(raw L3–L7\)/);
   assert.match(text, new RegExp(`digest: ${join(temp, 'agent', 'rings-a-bell', 'old.md')}`));
   assert.match(text, /raw: .*old\.jsonl/);
   const all = await tool.execute('2', { request: 'upload test', scope: 'all' }, undefined, undefined, ctx);
@@ -110,5 +112,20 @@ test('tool: this session left out, project scope by directory, digests and raw p
   assert.doesNotMatch(all.content[0].text, /mine/);
   globalThis.fetch = drex(() => 0.1).fetch;
   const none = await tool.execute('3', { request: 'nothing' }, undefined, undefined, ctx);
-  assert.match(none.content[0].text, /No past session looks relevant .*Try scope "all"/);
+  assert.match(none.content[0].text, /No past session looks relevant .*Try scope "all".*rg -l/);
+  globalThis.fetch = d.fetch;
+  const fresh = await tool.execute('4', { request: 'upload test' }, undefined, undefined, { ...ctx, cwd: '/new' });
+  assert.equal(fresh.details.scope, 'all'); // nothing was done in /new before
+});
+
+test('parts: about 2,000 characters each, at most 40, line numbers kept', async () => {
+  const digest = join(temp, 'long.md');
+  writeFileSync(digest, Array.from({ length: 3000 }, (_, i) => `L${i + 1} user: ${'x'.repeat(60)}`).join('\n'));
+  const got = parts({ key: 'k', card: 'head line\nmore', digest } as any);
+  assert.equal(got.length, 40);
+  assert.ok(got.every((p) => p.card.length < 2200));
+  assert.equal(got[0].from, 1);
+  assert.equal(got[0].raw, 'L1–L28');
+  assert.equal(got[1].from, 29);
+  assert.match(got[0].card, /^head line\n…\nL1 user/);
 });
