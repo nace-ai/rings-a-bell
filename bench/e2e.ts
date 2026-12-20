@@ -16,9 +16,10 @@ const LIMIT_MS = 300_000;
 const OUT = join(DATA, 'e2e');
 const READ_ONLY = 'read,grep,find,ls';
 
-const ARMS: Record<string, { extension?: string; tools: string }> = {
+const ARMS: Record<string, { extension?: string; tools: string; env?: Record<string, string> }> = {
   raw: { tools: READ_ONLY },
-  'rings-a-bell': { extension: join(import.meta.dirname, '..', 'pi', 'index.ts'), tools: READ_ONLY + ',past_sessions' },
+  // The agent starts in an empty directory, so it needs every project; the variable is the user's standing yes.
+  'rings-a-bell': { extension: join(import.meta.dirname, '..', 'pi', 'index.ts'), tools: READ_ONLY + ',past_sessions', env: { RINGS_A_BELL_ALL_PROJECTS: '1' } },
   'pi-sessions': { extension: join(W, 'baselines/node_modules/pi-sessions/extensions/pi-sessions.ts'), tools: READ_ONLY + ',session_search,session_recall' },
 };
 
@@ -34,13 +35,13 @@ export function subset() {
 const prompt = (q: any) => `${q.request}\n\n(Answer from your earlier pi sessions. They are stored under ${SESSIONS}, one .jsonl file per session, grouped by working directory. This is a read-only check: do not change any files. Reply with the answer only.)`;
 
 function run(arm: string, q: any): Promise<object> {
-  const { extension, tools } = ARMS[arm];
+  const { extension, tools, env } = ARMS[arm];
   const args = ['-ne', ...(extension ? ['-e', extension] : []), '--no-session', '--model', MODEL, '--tools', tools, '--mode', 'json', '-p', prompt(q)];
   const cwd = join(W, 'work');
   mkdirSync(cwd, { recursive: true });
   const started = performance.now();
   return new Promise((resolve) => {
-    const child = spawn('pi', args, { cwd, env: { ...process.env, PI_CODING_AGENT_DIR: AGENT }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('pi', args, { cwd, env: { ...process.env, PI_CODING_AGENT_DIR: AGENT, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => child.kill('SIGTERM'), LIMIT_MS);
     let buffered = '', answer = '', usd = 0, tokens = 0, turns = 0, drexTokens = 0;
     const calls: string[] = [];
