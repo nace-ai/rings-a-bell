@@ -47,6 +47,8 @@ on yours: see [Run it on your own sessions](#run-it-on-your-own-sessions).
 The two pi extensions were installed from npm into `~/.cache/rings-a-bell-eval/baselines` and run through their own
 indexers and search functions (`baselines/`), against the frozen haystack.
 
+All Rings a Bell numbers are from version 0.2.0, whose digests leave out failed tool output.
+
 ## Results: locating
 
 297 held-out requests, ranked among all 1,360 sessions. 95% bootstrap intervals over requests.
@@ -57,17 +59,17 @@ indexers and search functions (`baselines/`), against the frozen haystack.
 | `pi-sessions` | 0.219 | 0.276 | 0.316 (0.27–0.37) | 0.258 | 278 ms |
 | `pi-sessions-nl` | 0.347 | 0.428 | 0.428 (0.37–0.48) | 0.386 | 4.0 s |
 | `vector-cards` | 0.475 | 0.582 | 0.657 (0.60–0.71) | 0.548 | 2 ms + embedding |
-| `vector-chunks` | 0.576 | 0.768 | 0.808 (0.76–0.85) | 0.675 | 27 ms + embedding |
+| `vector-chunks` | 0.582 | 0.754 | 0.805 (0.76–0.85) | 0.678 | 28 ms + embedding |
 | `drex-cards` | 0.663 | 0.791 | 0.842 (0.80–0.88) | 0.737 | 2.8 s |
-| **`rings-a-bell`** | **0.747** | **0.838** | **0.859 (0.82–0.90)** | **0.796** | 5.1 s (p90 6.5 s) |
+| **`rings-a-bell`** | **0.734** | **0.845** | **0.859 (0.82–0.90)** | **0.790** | 5.3 s (p90 6.8 s) |
 
-By request kind (hit@1): topic 0.866 for Rings a Bell against 0.685 for `vector-chunks` and 0.409 for
-`pi-sessions-nl`; detail 0.628 against 0.466 and 0.284.
+By request kind (hit@1): topic 0.839 for Rings a Bell against 0.658 for `vector-chunks` and 0.409 for
+`pi-sessions-nl`; detail 0.628 against 0.507 and 0.284.
 
-Paired against `vector-chunks`, the strongest baseline: hit@1 +0.172 (0.114 to 0.232), hit@5 +0.051 (0.007 to 0.094).
-The second stage adds hit@1 +0.084 (0.054 to 0.118) over `drex-cards`, mostly on detail requests (0.514 to 0.628).
+Paired against `vector-chunks`, the strongest baseline: hit@1 +0.152 (0.094 to 0.215), hit@5 +0.054 (0.010 to 0.101).
+The second stage adds hit@1 +0.071 (0.040 to 0.108) over `drex-cards`, mostly on detail requests (0.514 to 0.628).
 
-Within the target's own project (what `past_sessions` searches by default), hit@1 is 0.785 for Rings a Bell, 0.670
+Within the target's own project (what `past_sessions` searches by default), hit@1 is 0.768 for Rings a Bell, 0.670
 for `vector-chunks` and 0.444 for `pi-sessions-nl`.
 
 A lookup over all 1,360 sessions read about 510,000 Drex input tokens (p50), about $0.02.
@@ -84,18 +86,18 @@ where its sessions are. The arms differ only in the memory tool:
   only scope `all` has sessions). Drex's cost is counted.
 
 GPT-6 Luna judged each answer against the reference answer. Gemini 3.6 Flash judged them again; the two agreed on 87%
-to 93% of answers.
+to 89% of answers.
 
 | Arm | Correct (GPT-6 Luna) | Correct (Gemini 3.6 Flash) | Cost a request | Time p50 / p90 | Agent tokens p50 |
 |---|---|---|---|---|---|
 | `raw` | 72 (64–82%) | 84 | $0.193 | 24 s / 64 s | 170k |
 | `pi-sessions` | 75 (67–84%) | 88 | $0.222 | 22 s / 69 s | 134k |
-| **`rings-a-bell`** | **82 (76–90%)** | **89** | **$0.081** | **20 s / 32 s** | **42k** |
+| **`rings-a-bell`** | **79 (72–87%)** | **90** | **$0.084** | **15 s / 27 s** | **42k** |
 
-Paired against `raw`: +10.1 points (1.0 to 19.2) with GPT-6 Luna and +5.1 (−2.0 to 13.1) with Gemini 3.6 Flash.
-Against `pi-sessions`: +7.1 (−2.0 to 16.2) and +1.0 (−7.1 to 9.1). The accuracy gain is likely against `raw` and not
-shown against `pi-sessions`. The cost cut is clear: $0.112 less a request than `raw` (0.076 to 0.152), 42% of its cost,
-and 37% of `pi-sessions`'. Drex was $0.020 of Rings a Bell's $0.081.
+Paired against `raw`: +7.1 points (−2.0 to 16.2) with GPT-6 Luna and +6.1 (−1.0 to 13.1) with Gemini 3.6 Flash.
+Against `pi-sessions`: +4.0 (−4.0 to 12.1) and +2.0 (−6.1 to 10.1). Every interval crosses zero, so no accuracy gain
+is shown. The cost cut is clear: $0.109 less a request than `raw` (0.074 to 0.150), 44% of its cost, and 38% of
+`pi-sessions`'. Drex was $0.020 of Rings a Bell's $0.084.
 
 ## Limits
 

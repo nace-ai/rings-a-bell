@@ -31,8 +31,8 @@ the answer first? Method, intervals and how to run it on your own sessions: [ben
 |---|---|---|---|
 | [pi-hermes-memory](https://www.npmjs.com/package/pi-hermes-memory) `session_search` | 12% | 19% | 8 ms |
 | [pi-sessions](https://www.npmjs.com/package/pi-sessions) `session_search` (BM25)¹ | 35% | 43% | 4.0 s |
-| Embeddings over every session, in chunks | 58% | 81% | 27 ms once the request is embedded |
-| **Rings a Bell** | **75%** | **86%** | 5.1 s, about $0.02 |
+| Embeddings over every session, in chunks | 58% | 81% | 28 ms once the request is embedded |
+| **Rings a Bell** | **73%** | **86%** | 5.3 s, about $0.02 |
 
 ¹ Given the request as written. Given the keyword query an agent would type: 22% and 32%, in 0.3 s.
 
@@ -44,7 +44,7 @@ unprompted is not measured yet.
 |---|---|---|---|
 | Searching the raw files itself | 72 / 84 | $0.19 | 24 s / 64 s |
 | pi-sessions | 75 / 88 | $0.22 | 22 s / 69 s |
-| **Rings a Bell** | **82 / 89** | **$0.08** | **20 s / 32 s** |
+| **Rings a Bell** | **79 / 90** | **$0.08** | **15 s / 27 s** |
 
 ## Quick start
 
@@ -57,9 +57,9 @@ pi install git:github.com/nace-ai/rings-a-bell
 export DREX_API_KEY=nace_sk_...
 ```
 
-Rings a Bell needs pi 0.80.4 or later (tested on 1.9.1). At the next start, every session you already have is
-indexed in the background, with no model calls (1,360 sessions took 7 s). Then ask about earlier work, or let the
-agent decide when to look.
+Rings a Bell needs pi 0.80.4 or later (tested on 1.9.1 and 1.10.0). At the next start, every session you already
+have is indexed in the background, with no model calls (1,360 sessions took 7 s). Then ask about earlier work, or
+let the agent decide when to look.
 
 ## How it works
 
@@ -88,7 +88,7 @@ agent decide when to look.
 
 ## Cost and limits
 
-- A lookup over 1,360 sessions reads about 510,000 Drex input tokens (about $0.02) in 5 s (p90 6.5 s). A project
+- A lookup over 1,360 sessions reads about 510,000 Drex input tokens (about $0.02) in 5 s (p90 7 s). A project
   holds fewer sessions, so it costs less. Every card in scope is read on each lookup, so cost grows with your
   history.
 - In the second stage, only the first 80,000 characters of a long session are read.
