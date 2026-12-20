@@ -1,0 +1,249 @@
+<!doctype html>
+<!--
+  The README hero: the Nace header and one Rings a Bell lookup, animated. record_hero.py renders it to
+  docs/assets/rings-a-bell-hero-{dark,light}.gif. Open it in a browser to watch it loop (?theme=light for the light
+  one, &t=<seconds> for one still frame).
+
+  A request comes in. Drex reads every session's card, one after another: each card's bar fills to its score, and
+  most go cold. Words don't decide it: the cards that share the request's words (upload, retry, worker) stay cold,
+  and "S3 timeouts on ingest" lights up. Then Drex reads the likeliest sessions in parts, the bell rings over the one
+  that holds the answer, and the agent gets the session and the lines to read first.
+
+  The sessions, scores and lines are illustrative. The hero carries no benchmark numbers, so new results don't mean
+  rendering it again.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #12120f; --grid: rgba(255, 255, 255, 0.035); --text: #eeede6; --muted: #a09f97; --faint: #4a4944;
+    --accent: #2fe0b0; --accent-bg: rgba(47, 224, 176, 0.08); --card: #191915; --line: #2d2d28; --edge: #34342e;
+    --chip: #1c1c18; --bell: #f5c451; --bell-bg: rgba(245, 196, 81, 0.10); --logo: url(../nace-logo-white.svg);
+  }
+  .light {
+    --bg: #faf9f5; --grid: rgba(0, 0, 0, 0.045); --text: #151512; --muted: #5a5952; --faint: #c9c7be;
+    --accent: #0c9c78; --accent-bg: rgba(12, 156, 120, 0.07); --card: #ffffff; --line: #e0ded5; --edge: #d3d1c7;
+    --chip: #f3f2ec; --bell: #c98a00; --bell-bg: rgba(201, 138, 0, 0.09); --logo: url(../nace-logo-black.svg);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 760px; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--text); position: relative;
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 60px 60px; background-position: -1px -1px;
+    font-family: -apple-system, "Helvetica Neue", sans-serif;
+  }
+  .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+  .abs { position: absolute; }
+
+  .brand { left: 56px; top: 40px; display: flex; align-items: center; gap: 12px; font-size: 15px; letter-spacing: 0.18em; color: var(--muted); }
+  .cube { width: 32px; height: 34px; background: var(--logo) center / contain no-repeat; }
+  h1 { left: 52px; top: 84px; font-family: ui-serif, "New York", Georgia, serif; font-weight: 400; font-size: 84px; line-height: 1; letter-spacing: -0.02em; }
+  .tag { left: 56px; top: 184px; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+  .sub { left: 700px; top: 92px; width: 444px; font-size: 18px; line-height: 1.5; color: var(--muted); }
+  .chips { left: 700px; top: 186px; display: flex; gap: 8px; }
+  .chip { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); background: var(--chip); border-radius: 4px; }
+
+  .ask { left: 56px; top: 236px; width: 1088px; height: 46px; border: 1px solid var(--line); background: var(--card); border-radius: 8px;
+         display: flex; align-items: center; gap: 18px; padding: 0 18px; }
+  .ask .label { font-size: 11px; letter-spacing: 0.14em; color: var(--muted); }
+  .ask .q { font-size: 17px; white-space: pre; }
+  .caret { display: inline-block; width: 2px; height: 19px; background: var(--accent); vertical-align: -3px; margin-left: 1px; }
+
+  .stage { left: 56px; top: 298px; font-size: 11px; letter-spacing: 0.14em; color: var(--muted); }
+  .stage b { color: var(--text); font-weight: 600; }
+
+  .card { position: absolute; width: 164px; height: 44px; border: 1px solid var(--edge); background: var(--card); border-radius: 6px; padding: 5px 10px 0; }
+  .card .d { font-size: 10px; color: var(--muted); }
+  .card .n { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .card .bar { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 2px; background: var(--line); border-radius: 1px; }
+  .card .fill { height: 100%; width: 0; background: var(--muted); border-radius: 1px; }
+  .card.reading { border-style: dashed; border-color: var(--accent); }
+  .card.kept { border-color: var(--accent); background: var(--accent-bg); }
+  .card.kept .fill { background: var(--accent); }
+  .card.cold { border-style: dashed; color: var(--muted); }
+  .card.rung { border-color: var(--bell); background: var(--bell-bg); }
+  .card.rung .fill { background: var(--bell); }
+
+  .digest { left: 772px; top: 324px; width: 372px; height: 314px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 12px 14px; }
+  .digest .h { font-size: 13px; font-weight: 600; }
+  .digest .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .part { position: absolute; left: 10px; right: 10px; border: 1px solid var(--edge); border-radius: 6px; padding: 21px 8px 6px; }
+  .part .ln { font-size: 10.5px; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .part .ln b { color: var(--text); font-weight: 500; }
+  .part .p { position: absolute; left: 8px; top: 5px; font-size: 10px; letter-spacing: 0.04em; color: var(--muted); }
+  .part.reading { border-style: dashed; border-color: var(--accent); }
+  .part.best { border-color: var(--bell); background: var(--bell-bg); }
+  .part.best .p { color: var(--bell); }
+  .part.low { border-style: dashed; }
+
+  .bell { position: absolute; z-index: 5; transform-origin: 50% 8%; }
+  .bell rect { fill: var(--bell); }
+  .wave { position: absolute; z-index: 4; border: 2px solid var(--bell); border-radius: 50%; }
+
+  .tray { left: 56px; top: 652px; width: 1088px; height: 72px; border: 1px solid var(--bell); border-radius: 8px; background: var(--bell-bg); }
+  .tray .head { position: absolute; left: 16px; top: 9px; font-size: 13px; font-weight: 600; }
+  .tray .next { position: absolute; right: 16px; top: 10px; font-size: 12px; color: var(--muted); }
+  .found { position: absolute; top: 684px; height: 30px; border: 1px solid var(--bell); background: var(--card); border-radius: 6px;
+           padding: 0 10px 0 24px; display: flex; align-items: center; font-size: 12px; white-space: nowrap; }
+  .found::before { content: ""; position: absolute; left: 9px; top: 11px; width: 8px; height: 8px; border-radius: 2px; background: var(--bell); }
+  .found.second { border-color: var(--accent); }
+  .found.second::before { background: var(--accent); }
+  .found .m { color: var(--muted); margin-left: 8px; }
+</style>
+</head>
+<body>
+  <div class="abs brand mono"><div class="cube"></div>NACE.AI</div>
+  <h1 class="abs" id="title">Rings a Bell</h1>
+  <div class="bell" id="titleBell"></div>
+  <div class="abs tag">The simplest memory there is.</div>
+  <div class="abs sub">Your pi sessions stay the memory, raw. Drex rings a bell on the few a request needs, and your agent reads them itself.</div>
+  <div class="abs chips mono"><span class="chip">pi</span><span class="chip">raw sessions</span><span class="chip">no model-written memory</span></div>
+
+  <div class="abs ask"><span class="label mono">REQUEST</span><span class="q" id="q"></span></div>
+  <div class="abs stage mono" id="stage"></div>
+  <div id="cards"></div>
+  <div class="abs digest" id="digest"><div class="h" id="dh"></div><div class="s mono" id="ds"></div></div>
+  <div id="waves"></div>
+  <div class="bell" id="bell"></div>
+  <div class="abs tray" id="tray"><div class="head">Rang for the agent</div><div class="next mono" id="next">the session and the lines to read first · the agent takes it from here</div></div>
+  <div id="founds"></div>
+<script>
+const REQUEST = "what did we decide about the retry budget for the upload worker?";
+// One card per past session: date, title, Drex's score (illustrative). Cards that share the request's words score low.
+const SESSIONS = [
+  ["12-18", "docs typo sweep", 0.04], ["12-17", "release notes", 0.06], ["12-16", "flaky auth test", 0.09], ["12-15", "CI cache keys", 0.07],
+  ["12-12", "upload page CSS", 0.22], ["12-10", "dark mode toggle", 0.03], ["12-09", "retry button copy", 0.18], ["12-05", "S3 bucket policy", 0.31],
+  ["12-02", "worker pool sizing", 0.36], ["11-28", "login rate limit", 0.14], ["11-24", "migrate to pnpm", 0.05], ["11-21", "queue metrics", 0.28],
+  ["11-19", "search ranking", 0.04], ["11-14", "onboarding email", 0.03], ["11-05", "backoff follow-up", 0.71], ["11-03", "S3 timeouts on ingest", 0.97],
+  ["10-30", "API pagination", 0.06], ["10-28", "Sentry noise", 0.12], ["10-24", "feature flags", 0.05], ["10-21", "image resize job", 0.25],
+  ["10-17", "db index review", 0.08], ["10-14", "settings page", 0.04], ["10-09", "e2e test harness", 0.10], ["10-03", "project setup", 0.06],
+].map(([date, name, p], i) => ({ date, name, p, i, x: 56 + (i % 4) * 176, y: 324 + Math.floor(i / 4) * 54 }));
+const WIN = 15, SECOND = 14, KEPT = 0.6;
+// The winner's digest, in parts: raw line ranges, lines, Drex's score for the part (illustrative).
+const PARTS = [
+  ["L1790–L1835", 0.41, ["<b>L1790 user:</b> ingest jobs time out on S3 503s", "<b>L1801</b> → bash: tail worker.log ⇒ ok", "<b>L1835 assistant:</b> they retry at once, forever"]],
+  ["L1840–L1902", 0.97, ["<b>L1840 assistant:</b> retry budget is 3 tries,", "backoff 2 s to 30 s, then park the job", "<b>L1851</b> → edit: worker/retry.ts ⇒ ok", "<b>L1902 user:</b> ship it, put it in the README"]],
+  ["L1903–L1960", 0.22, ["<b>L1903</b> → edit: README.md ⇒ ok", "<b>L1960 assistant:</b> merged"]],
+];
+
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+if (new URLSearchParams(location.search).get("theme") === "light") document.body.classList.add("light");
+
+// A pixel bell, 14 by 13.
+const BELL = [
+  "......##......", ".....####.....", "....######....", "...########...", "...########...", "...########...",
+  "...########...", "..##########..", "..##########..", ".############.", "##############", "..............", "......##......",
+];
+const bellSvg = (w) => `<svg viewBox="0 0 14 13" width="${w}" height="${w * 13 / 14}" shape-rendering="crispEdges">` +
+  BELL.map((row, y) => [...row].map((c, x) => (c === "#" ? `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>` : "")).join("")).join("") + `</svg>`;
+const titleBell = document.getElementById("titleBell"), bell = document.getElementById("bell");
+titleBell.innerHTML = bellSvg(56); bell.innerHTML = bellSvg(34);
+titleBell.style.left = 56 + document.getElementById("title").getBoundingClientRect().width + 14 + "px"; titleBell.style.top = "100px";
+
+const cards = SESSIONS.map((s) => {
+  const el = document.createElement("div");
+  el.className = "card"; el.style.left = s.x + "px"; el.style.top = s.y + "px";
+  el.innerHTML = `<div class="d mono">${s.date}</div><div class="n">${s.name}</div><div class="bar"><div class="fill"></div></div>`;
+  document.getElementById("cards").appendChild(el);
+  return { ...s, el, fill: el.querySelector(".fill"), at: 2.5 + s.i * 0.075 };
+});
+const win = SESSIONS[WIN];
+document.getElementById("dh").textContent = `${win.date} · ${win.name}`;
+document.getElementById("ds").textContent = "digest · thinking and tool output dropped";
+const digest = document.getElementById("digest");
+let partY = 52;
+const parts = PARTS.map(([raw, p, lines], i) => {
+  const el = document.createElement("div");
+  el.className = "part mono"; el.style.top = partY + "px";
+  el.innerHTML = `<div class="p">PART · ${raw} · p ${p.toFixed(2)}</div>` + lines.map((l) => `<div class="ln">${l}</div>`).join("");
+  digest.appendChild(el);
+  partY += 21 + 17 * lines.length + 6 + 2 + 8;
+  return { el, p, at: 5.0 + i * 0.35 };
+});
+const founds = [
+  [WIN, `${win.date} · ${win.name}`, "p 0.97 · look first: raw L1840–L1902", ""],
+  [SECOND, `${SESSIONS[SECOND].date} · ${SESSIONS[SECOND].name}`, "p 0.71", " second"],
+].map(([i, name, m, cls], k) => {
+  const el = document.createElement("div");
+  el.className = "found mono" + cls;
+  el.innerHTML = `${name}<span class="m">${m}</span>`;
+  document.getElementById("founds").appendChild(el);
+  return { el, at: 6.7 + k * 0.3 };
+});
+founds.reduce((x, f) => { f.el.style.left = x + "px"; return x + f.el.getBoundingClientRect().width + 12; }, 72);
+const waves = [0, 1, 2].map(() => { const w = document.createElement("div"); w.className = "wave"; document.getElementById("waves").appendChild(w); return w; });
+
+const RING = 6.0, END = 10.5, POSTER = 2.6; // the GIF opens POSTER seconds before the end: on the finished lookup
+window.END = END; window.POSTER = POSTER;
+
+function render(t) {
+  const out = 1 - seg(t, END - 0.5, END); // the last half second fades out, so the loop starts from a blank wall
+  const typed = Math.floor(REQUEST.length * seg(t, 0.4, 2.0));
+  const caret = t > 0.3 && t < 2.3 && (t < 2.0 || Math.floor(t * 4) % 2 === 0);
+  const q = document.getElementById("q");
+  q.innerHTML = REQUEST.slice(0, typed) + (caret ? '<span class="caret"></span>' : "");
+  q.style.opacity = out;
+
+  const stage = document.getElementById("stage");
+  stage.innerHTML = t < 2.4 ? "EVERY PAST SESSION · ONE CARD EACH, BUILT WITHOUT A MODEL"
+    : t < 4.8 ? "<b>STAGE 1</b> · DREX READS EVERY CARD"
+    : t < 6.6 ? "<b>STAGE 2</b> · DREX READS THE LIKELIEST SESSIONS IN PARTS"
+    : "<b>RANG</b> · FROM HERE THE AGENT READS THE RAW SESSION ITSELF";
+  stage.style.opacity = out;
+
+  for (const c of cards) {
+    const p = seg(t, c.at, c.at + 0.3);
+    const done = t >= c.at + 0.3;
+    c.fill.style.width = 100 * c.p * ease(p) + "%";
+    const rung = c.i === WIN && t >= RING;
+    c.el.className = "card" + (rung ? " rung" : !done ? (p > 0 ? " reading" : "") : c.p >= KEPT ? " kept" : " cold");
+    c.el.style.opacity = out * (done && c.p < KEPT ? 0.55 : 1);
+  }
+
+  const shown = ease(seg(t, 4.6, 5.0));
+  digest.style.opacity = shown * out;
+  digest.style.transform = `translateX(${(1 - shown) * 24}px)`;
+  for (const x of parts) {
+    const p = seg(t, x.at, x.at + 0.3);
+    x.el.className = "part mono" + (p === 0 ? "" : p < 1 ? " reading" : x.p >= KEPT ? " best" : " low");
+    x.el.style.opacity = p === 0 ? 0.5 : 1;
+  }
+
+  // The bell drops onto the winning card and rings: it swings, and three waves spread from it.
+  const card = cards[WIN];
+  const drop = ease(seg(t, RING - 0.35, RING));
+  const bx = card.x + 164 - 26, by = card.y - 22 - (1 - drop) * 30;
+  const swing = t >= RING ? Math.sin((t - RING) * 18) * 22 * Math.exp(-(t - RING) * 1.6) : 0;
+  bell.style.left = bx + "px"; bell.style.top = by + "px";
+  bell.style.opacity = drop * out;
+  bell.style.transform = `rotate(${swing}deg)`;
+  waves.forEach((w, i) => {
+    const p = seg(t, RING + i * 0.22, RING + i * 0.22 + 0.9);
+    const r = 14 + 46 * p;
+    w.style.left = bx + 17 - r + "px"; w.style.top = by + 16 - r + "px";
+    w.style.width = w.style.height = 2 * r + "px";
+    w.style.opacity = p > 0 && p < 1 ? (1 - p) * 0.8 * out : 0;
+  });
+  const tilt = Math.sin(t * 2.2) * 4; // the title bell sways
+  titleBell.style.transform = `rotate(${tilt}deg)`;
+
+  const tray = document.getElementById("tray");
+  tray.style.opacity = (0.35 + 0.65 * seg(t, 6.4, 6.7)) * out;
+  for (const f of founds) {
+    const p = ease(seg(t, f.at, f.at + 0.35));
+    f.el.style.opacity = p * out;
+    f.el.style.transform = `translateY(${(1 - p) * 10}px)`;
+  }
+  document.getElementById("next").style.opacity = seg(t, 7.4, 7.8) * out;
+}
+window.render = render;
+const still = new URLSearchParams(location.search).get("t");
+if (still !== null) render(parseFloat(still));
+else { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % END); requestAnimationFrame(loop); })(); }
+</script>
+</body>
+</html>
