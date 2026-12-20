@@ -1,31 +1,68 @@
-# Rings a Bell
+<a href="https://nace.ai"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nace-ai/rings-a-bell/main/docs/assets/rings-a-bell-hero-dark.gif">
+  <img src="https://raw.githubusercontent.com/nace-ai/rings-a-bell/main/docs/assets/rings-a-bell-hero-light.gif" alt="Rings a Bell, by Nace.AI: the simplest memory there is. A request comes in: what did we decide about the retry budget for the upload worker? Every past pi session has one card, built without a model. Drex reads every card: the cards that share the request's words (upload page CSS, retry button copy, worker pool sizing) stay cold, and two light up: S3 timeouts on ingest and backoff follow-up. Drex then reads the likeliest session in parts, and a bell rings over S3 timeouts on ingest, p 0.97, with raw lines L1840 to L1902 to read first. From there the agent reads the raw session itself. The sessions, scores and lines are illustrative.">
+</picture></a>
 
-**Memory for pi that remembers where, not what.**
+[![Discord: nace-ai](https://img.shields.io/badge/-nace--ai-0c9c78?labelColor=12120f&style=flat-square&logo=discord&logoColor=white)](https://discord.com/invite/nace-ai)
+[![X: @NaceAI](https://img.shields.io/badge/-%40NaceAI-0c9c78?labelColor=12120f&style=flat-square&logo=x&logoColor=white)](https://x.com/NaceAI)
+[![LinkedIn: Nace AI](https://img.shields.io/badge/-Nace_AI-0c9c78?labelColor=12120f&style=flat-square&logo=data:image/svg%2Bxml;base64,PHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU%2BTGlua2VkSW48L3RpdGxlPjxwYXRoIGZpbGw9IndoaXRlIiBkPSJNMjAuNDQ3IDIwLjQ1MmgtMy41NTR2LTUuNTY5YzAtMS4zMjgtLjAyNy0zLjAzNy0xLjg1Mi0zLjAzNy0xLjg1MyAwLTIuMTM2IDEuNDQ1LTIuMTM2IDIuOTM5djUuNjY3SDkuMzUxVjloMy40MTR2MS41NjFoLjA0NmMuNDc3LS45IDEuNjM3LTEuODUgMy4zNy0xLjg1IDMuNjAxIDAgNC4yNjcgMi4zNyA0LjI2NyA1LjQ1NXY2LjI4NnpNNS4zMzcgNy40MzNjLTEuMTQ0IDAtMi4wNjMtLjkyNi0yLjA2My0yLjA2NSAwLTEuMTM4LjkyLTIuMDYzIDIuMDYzLTIuMDYzIDEuMTQgMCAyLjA2NC45MjUgMi4wNjQgMi4wNjMgMCAxLjEzOS0uOTI1IDIuMDY1LTIuMDY0IDIuMDY1em0xLjc4MiAxMy4wMTlIMy41NTVWOWgzLjU2NHYxMS40NTJ6TTIyLjIyNSAwSDEuNzcxQy43OTIgMCAwIC43NzQgMCAxLjcyOXYyMC41NDJDMCAyMy4yMjcuNzkyIDI0IDEuNzcxIDI0aDIwLjQ1MUMyMy4yIDI0IDI0IDIzLjIyNyAyNCAyMi4yNzFWMS43MjlDMjQgLjc3NCAyMy4yIDAgMjIuMjIyIDBoLjAwM3oiLz48L3N2Zz4%3D)](https://www.linkedin.com/company/nace-ai/)
 
-[The Bitter Lesson of Agent Memory](https://arxiv.org/abs/2610.29823) found that designed memory stops paying once
-the model is strong. Mem0 and Zep decide what to keep before any question arrives. Their build cost more than a
+[Why so simple](#why-so-simple) · [Results](#results) · [Quick start](#quick-start) · [How it works](#how-it-works) ·
+[Data](#data) · [Run it on your own sessions](bench/README.md)
+
+# The simplest memory there is
+
+**No extracted facts. No knowledge graph. No vector store. No model writing notes about you.**
+
+Your [pi](https://pi.dev) sessions already are the memory: every request, answer and command is in them, word for
+word. Rings a Bell writes no memory of its own. When your agent needs earlier work, Drex points it to the sessions
+and lines that hold it, and the agent reads them itself.
+
+<table>
+<tr>
+<td align="center" width="33%"><h2>73%</h2>right session ranked first<br>among 1,360<br>(embeddings 58%, BM25 35%)</td>
+<td align="center" width="33%"><h2>2.3×</h2>cheaper per answer than an agent<br>grepping every session itself<br>(79 right of 99, against 72)</td>
+<td align="center" width="33%"><h2>4×</h2>fewer tokens read<br>by the agent<br>(42k against 170k)</td>
+</tr>
+</table>
+
+Measured on one person's 1,360 real pi sessions, with 297 held-out requests. Every number is reproducible on your own
+sessions with [`bench/`](bench/README.md).
+
+## Why so simple
+
+[MemoryTax: The Bitter Lesson of Agent Memory](https://arxiv.org/abs/2610.29823) tested what designed memory is worth
+once the model is strong. Mem0 and Zep decide what to keep before any question arrives. Their build cost more than a
 whole full-context run, and a stronger reader could not recover what a weaker writer left out. Pi with Claude Opus
-5.5, searching the raw record itself, scored 99% for less than half the cost of full context.
+5.5, searching the raw record itself, scored 99% for less than half the cost of full context. Its conclusion: a
+strong model may need less designed memory, and better tools for searching the raw record.
 
-So Rings a Bell does the simplest thing. Your pi sessions stay the memory, raw: nothing is extracted, summarised by a
-model or rewritten. Across hundreds of sessions the agent needs one thing it can't do quickly: knowing which session
-to open. Drex reads a short card of every session, then the likeliest few in parts, and points to the sessions and
-lines that matter. From there the agent reads the session itself.
+So Rings a Bell keeps the raw record and builds nothing a model has to write. It gives the agent the one thing it
+can't do quickly across hundreds of sessions: knowing which one to open.
+
+- **Nothing is written by a model.** Each session gets a card and a digest, cut from the session itself in one pass
+  (1,360 sessions in 7 s). The only summaries in them are pi's own compaction summaries, already in the session.
+- **Drex only points.** It reads every card, then the likeliest sessions in parts, and returns the sessions and the
+  lines to read first.
+- **The agent does the rest.** It reads the session with its own tools. No writer stands between it and the record,
+  so none caps what a stronger model can find there.
 
 An example of the flow:
 
 ```
 you   ▸ what did we decide about the retry budget for the upload worker?
 agent ▸ past_sessions("retry budget decision for the upload worker")
-        🔔 1. p 0.97 · 2026-11-03 · ~/repo · 12 requests
+        🔔 1. p 0.97 · 2026-11-03 · ~/repo · S3 timeouts on ingest
               look first: digest lines 212–240 (raw L1840–L1902)
 agent ▸ read …/2026-11-03…md  offset 212        ← the agent's own search from here
 ```
 
 ## Results
 
-1,360 real pi sessions, 297 held-out requests written from 150 of them. Which method puts the session that holds
-the answer first? Method, intervals and how to run it on your own sessions: [bench/](bench/README.md).
+1,360 real pi sessions, 297 held-out requests written from 150 of them. Method, intervals and how to run it on your
+own sessions: [bench/](bench/README.md).
+
+**Finding the right session.** Which method ranks the session that holds the answer first?
 
 | Method | Right session first | In the top 5 | Time a lookup |
 |---|---|---|---|
@@ -36,8 +73,8 @@ the answer first? Method, intervals and how to run it on your own sessions: [ben
 
 ¹ Given the request as written. Given the keyword query an agent would type: 22% and 32%, in 0.3 s.
 
-A pi agent (Claude Sonnet 5.5, read-only tools) answering 99 of those requests, judged by GPT-6 Luna and by Gemini
-3.6 Flash. Each request told the agent to answer from its earlier sessions; how often it calls `past_sessions`
+**Answering.** A pi agent (Claude Sonnet 5.5, read-only tools) answered 99 of those requests, judged by GPT-6 Luna
+and by Gemini 3.6 Flash. Each request told the agent to answer from its earlier sessions; how often it calls `past_sessions`
 unprompted is not measured yet.
 
 | With the agent | Correct (judge 1 / judge 2) | Cost a request | Time p50 / p90 |
@@ -58,8 +95,8 @@ export DREX_API_KEY=nace_sk_...
 ```
 
 Rings a Bell needs pi 0.80.4 or later (tested on 1.9.1 and 1.10.0). At the next start, every session you already
-have is indexed in the background, with no model calls (1,360 sessions took 7 s). Then ask about earlier work, or
-let the agent decide when to look.
+have is indexed in the background, with no model calls. Then ask about earlier work, or let the agent decide when to
+look.
 
 ## How it works
 
@@ -123,10 +160,20 @@ quoted the first 160 characters of failed tool output, and are rebuilt at the fi
 
 Drex is Nace's decision model: a question and a state in, calibrated probabilities out. Drex Max v2 tied for second
 on the Artificial Analysis Decision Index at launch ([post](https://x.com/ArtificialAnlys/status/2132500597731676480))
-and is fifth of 39 today (18 Dec 2026).
+and is fifth of 39 today (20 Dec 2026).
+
+## Support
 
 For questions or support, reach out in the Nace Discord: https://discord.com/invite/nace-ai
 
 X: https://x.com/NaceAI
 
 LinkedIn: https://www.linkedin.com/company/nace-ai/
+
+[![Discord: join the chat](https://img.shields.io/badge/Discord-join_the_chat-0c9c78?labelColor=12120f&style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/nace-ai)
+[![Follow @NaceAI on X](https://img.shields.io/badge/Follow-%40NaceAI-0c9c78?labelColor=12120f&style=for-the-badge&logo=x&logoColor=white)](https://x.com/NaceAI)
+[![Follow Nace AI on LinkedIn](https://img.shields.io/badge/Follow-Nace_AI-0c9c78?labelColor=12120f&style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU%2BTGlua2VkSW48L3RpdGxlPjxwYXRoIGZpbGw9IndoaXRlIiBkPSJNMjAuNDQ3IDIwLjQ1MmgtMy41NTR2LTUuNTY5YzAtMS4zMjgtLjAyNy0zLjAzNy0xLjg1Mi0zLjAzNy0xLjg1MyAwLTIuMTM2IDEuNDQ1LTIuMTM2IDIuOTM5djUuNjY3SDkuMzUxVjloMy40MTR2MS41NjFoLjA0NmMuNDc3LS45IDEuNjM3LTEuODUgMy4zNy0xLjg1IDMuNjAxIDAgNC4yNjcgMi4zNyA0LjI2NyA1LjQ1NXY2LjI4NnpNNS4zMzcgNy40MzNjLTEuMTQ0IDAtMi4wNjMtLjkyNi0yLjA2My0yLjA2NSAwLTEuMTM4LjkyLTIuMDYzIDIuMDYzLTIuMDYzIDEuMTQgMCAyLjA2NC45MjUgMi4wNjQgMi4wNjMgMCAxLjEzOS0uOTI1IDIuMDY1LTIuMDY0IDIuMDY1em0xLjc4MiAxMy4wMTlIMy41NTVWOWgzLjU2NHYxMS40NTJ6TTIyLjIyNSAwSDEuNzcxQy43OTIgMCAwIC43NzQgMCAxLjcyOXYyMC41NDJDMCAyMy4yMjcuNzkyIDI0IDEuNzcxIDI0aDIwLjQ1MUMyMy4yIDI0IDI0IDIzLjIyNyAyNCAyMi4yNzFWMS43MjlDMjQgLjc3NCAyMy4yIDAgMjIuMjIyIDBoLjAwM3oiLz48L3N2Zz4%3D)](https://www.linkedin.com/company/nace-ai/)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

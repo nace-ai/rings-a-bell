@@ -2,7 +2,7 @@
   "name": "@nace-ai/rings-a-bell",
   "version": "0.2.0",
   "private": true,
-  "description": "Memory for pi that remembers where, not what: Drex picks the past sessions that matter, your agent reads them.",
+  "description": "The simplest memory there is, for pi: your sessions stay the memory, Drex points to the ones a request needs, and your agent reads them itself.",
   "keywords": [
     "pi-package",
     "pi-extension",
@@ -24,7 +24,8 @@
   "pi": {
     "extensions": [
       "./pi/index.ts"
-    ]
+    ],
+    "image": "https://raw.githubusercontent.com/nace-ai/rings-a-bell/main/docs/assets/rings-a-bell-hero-dark.gif"
   },
   "scripts": {
     "test": "node --test test/*.test.ts"
@@ -36,5 +37,10 @@
     "@earendil-works/pi-coding-agent": {
       "optional": true
     }
+  },
+  "homepage": "https://github.com/nace-ai/rings-a-bell#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nace-ai/rings-a-bell.git"
   }
 }
