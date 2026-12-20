@@ -20,9 +20,9 @@ and lines that hold it, and the agent reads them itself.
 
 <table>
 <tr>
-<td align="center" width="33%"><h2>73%</h2>right session ranked first<br>among 1,360 sessions<br>embeddings 58% · BM25 35%</td>
-<td align="center" width="33%"><h2>2.3×</h2>cheaper per answer than<br>grepping every session<br>79 right of 99, against 72</td>
-<td align="center" width="33%"><h2>4×</h2>fewer tokens read<br>by the agent<br>42k against 170k</td>
+<td align="center"><h2>73%</h2>right session ranked first<br>among 1,360 sessions<br>embeddings 58% · BM25 35%</td>
+<td align="center"><h2>2.3×</h2>cheaper per answer than<br>grepping every session<br>79 right of 99, against 72</td>
+<td align="center"><h2>4×</h2>fewer tokens read<br>by the agent<br>42k against 170k</td>
 </tr>
 </table>
 
