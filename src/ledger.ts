@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { basename, join } from 'node:path';
 import { build } from './card.ts';
 
-/** Bump when the card or digest format changes: every entry is then rebuilt. */
-const FORMAT = 1;
+/** Bump when the card or digest format changes: every entry is then rebuilt. 2: failed tool output no longer quoted. */
+export const FORMAT = 2;
 
 export interface Entry {
   format: number;

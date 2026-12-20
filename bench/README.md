@@ -80,7 +80,8 @@ where its sessions are. The arms differ only in the memory tool:
 
 - `raw`: none. The agent searches the session files itself, as in the paper.
 - `pi-sessions`: its `session_search` and `session_recall`. Recall runs its own model; that cost is counted.
-- `rings-a-bell`: `past_sessions`. Drex's cost is counted.
+- `rings-a-bell`: `past_sessions`, with `RINGS_A_BELL_ALL_PROJECTS=1` (the agent starts in an empty directory, so
+  only scope `all` has sessions). Drex's cost is counted.
 
 GPT-6 Luna judged each answer against the reference answer. Gemini 3.6 Flash judged them again; the two agreed on 87%
 to 93% of answers.

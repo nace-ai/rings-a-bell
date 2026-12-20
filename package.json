@@ -1,6 +1,6 @@
 {
   "name": "@nace-ai/rings-a-bell",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Memory for pi that remembers where, not what: Drex picks the past sessions that matter, your agent reads them.",
   "keywords": [
@@ -31,5 +31,10 @@
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
   }
 }

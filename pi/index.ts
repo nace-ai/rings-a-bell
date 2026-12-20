@@ -9,6 +9,8 @@ import { type Found, locate } from '../src/locate.ts';
 import { type Entry, refresh, update } from '../src/ledger.ts';
 
 const IDLE_MS = 60_000;
+/** The user's standing yes to sending other projects' cards to Drex. Without it, scope "all" asks first. */
+const EVERY_PROJECT = 'RINGS_A_BELL_ALL_PROJECTS';
 const SHOWN = 5;
 const RELEVANT = 0.5;
 
@@ -20,11 +22,16 @@ export function places(sessionDir: string) {
   return { root, ledger: join(dirname(root), 'rings-a-bell') };
 }
 
-export function format(found: Found[], best: number, scope: string, root: string): string {
+/** `offerAll`: whether scope "all" is still worth suggesting (the user has not said no to it this session). */
+export function format(found: Found[], best: number, scope: string, root: string, searched = 1, offerAll = scope === 'project'): string {
   const yourself = `search every session yourself: rg -l '<words>' ${root}`;
+  if (!searched) {
+    return 'No earlier session was started in this directory or below it, so nothing was sent to Drex.' +
+      (offerAll ? ' To search other projects, call past_sessions with scope "all"; the user is asked first. Or' : ' To be sure,') + ` ${yourself}`;
+  }
   if (!found.length) {
     return `No past session looks relevant (best p ${best.toFixed(2)}, scope ${scope}).` +
-      (scope === 'project' ? ' Try scope "all" if the work may have happened in another directory, or' : ' To be sure,') + ` ${yourself}`;
+      (offerAll ? ' Try scope "all" if the work may have happened in another directory, or' : ' To be sure,') + ` ${yourself}`;
   }
   const blocks = found.map(({ entry: e, p, parts }, i) => [
     `${i + 1}. p ${p.toFixed(2)}`,
@@ -44,6 +51,8 @@ export function format(found: Found[], best: number, scope: string, root: string
 
 export default function ringsABell(pi: ExtensionAPI) {
   let running: Promise<Entry[]> | undefined;
+  // The user's answer about other projects: the variable, else what they said in the dialog this session.
+  let everyProject: boolean | undefined = process.env[EVERY_PROJECT] === '1' || undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
 
   const refreshAll = (ctx: ExtensionContext) => (running ??= (async () => {
@@ -95,7 +104,7 @@ export default function ringsABell(pi: ExtensionAPI) {
       required: ['request'],
       properties: {
         request: { type: 'string', description: 'What you need from earlier sessions, in words: "how we released paperless-ngx-nace to PyPI".' },
-        scope: { type: 'string', enum: ['project', 'all'], description: 'project (default): sessions started in this directory or below it. all: every pi session.' },
+        scope: { type: 'string', enum: ['project', 'all'], description: 'project (default): sessions started in this directory or below it. all: every pi session; the user is asked first, since other projects\' cards go to Drex.' },
       },
     } as any,
 
@@ -105,9 +114,23 @@ export default function ringsABell(pi: ExtensionAPI) {
       const self = basename(ctx.sessionManager.getSessionFile() ?? '', '.jsonl');
       const { root } = places(ctx.sessionManager.getSessionDir());
       const others = (await refreshAll(ctx)).filter((e) => e.key !== self);
-      let entries = scope === 'all' ? others : others.filter((e) => e.cwd === ctx.cwd || e.cwd.startsWith(ctx.cwd + '/'));
-      if (!entries.length && scope === 'project') { scope = 'all'; entries = others; } // nothing was done here before
-      if (!entries.length) return { content: [{ type: 'text', text: format([], 0, scope, root) }], details: { scope, sessions: 0 } };
+      const here = others.filter((e) => e.cwd === ctx.cwd || e.cwd.startsWith(ctx.cwd + '/'));
+      let note = '';
+      if (scope === 'all' && others.length > here.length && !everyProject) {
+        // Other projects' cards leave the machine only with the user's yes, never on the agent's say-so alone.
+        if (everyProject === undefined && ctx.hasUI) {
+          everyProject = await ctx.ui.confirm('Search every project?',
+            `past_sessions wants to search all ${others.length} past sessions. The cards of the ${others.length - here.length} ` +
+            `from other directories would go to Drex (console.nace.ai). Your answer lasts this session; ${EVERY_PROJECT}=1 allows it always.`);
+        }
+        if (!everyProject) {
+          scope = 'project';
+          note = `The user has not allowed searching other projects, so only this one was searched (${EVERY_PROJECT}=1 allows it).\n\n`;
+        }
+      }
+      const entries = scope === 'all' ? others : here;
+      const offerAll = scope === 'project' && everyProject !== false;
+      if (!entries.length) return { content: [{ type: 'text', text: note + format([], 0, scope, root, 0, offerAll) }], details: { scope, sessions: 0 } };
       onUpdate?.({ content: [{ type: 'text', text: `Drex is reading ${entries.length} session cards…` }], details: {} });
       const started = performance.now();
       // shortcut: every card in scope is read on each lookup (1,360 sessions: about 510k Drex tokens, 5 s); past a few
@@ -115,7 +138,7 @@ export default function ringsABell(pi: ExtensionAPI) {
       const located = await locate(params.request, entries, { cwd: ctx.cwd, signal });
       const found = located.found.filter((f) => f.p >= RELEVANT).slice(0, SHOWN);
       const details = { scope, sessions: entries.length, ...located.usage, ms: Math.round(performance.now() - started), found: found.map((f) => [f.entry.key, f.p]) };
-      return { content: [{ type: 'text', text: format(found, located.found[0]?.p ?? 0, scope, root) }], details };
+      return { content: [{ type: 'text', text: note + format(found, located.found[0]?.p ?? 0, scope, root, entries.length, offerAll) }], details };
     },
   });
 

@@ -1,5 +1,6 @@
 /** One session file in, its card (what Drex reads) and its digest (what the agent greps) out. Deterministic: no model
- * call. Thinking, tool output and extension state are dropped; every digest line keeps the raw file's line number. */
+ * call. Thinking, tool output (failed or not) and extension state are dropped; every digest line keeps the raw file's
+ * line number, so the agent can still open the full output there. */
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 
@@ -14,14 +15,18 @@ export interface Built {
   digest: string;
 }
 
-const CAP = { prompt: 2000, answer: 1500, call: 200, error: 160, summary: 3000 };
+const CAP = { prompt: 2000, answer: 1500, call: 200, summary: 3000 };
 const CARD = { first: 300, other: 100, asked: 600, files: 240, summary: 250, answer: 200 };
 
-/** Secrets and attachments never reach a card or a digest. */
+/** Attachments and secrets in known shapes are removed from cards and digests. Shapes only: a secret written any other
+ * way (a password in a sentence, a token format not listed here) stays as written. */
 export function clean(text: string, limit: number): string {
   return text.slice(0, limit * 3)
     .replace(/data:[^,\s]+,[^\s]+/gi, '[attachment]')
-    .replace(/\b(?:Bearer\s+|nace_sk_|sk-|gh[pousr]_)[^\s"']+|\b[\w-]*(?:api_?key|password|token|secret)["']?\s*[:=]\s*["']?[^\s"']+/gi, '[redacted]')
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[redacted]')
+    .replace(/\b(?:nace_sk_|sk-|gh[pousr]_|github_pat_|xox[abprs]-|AIza)[^\s"']+|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[redacted]')
+    .replace(/\bBearer\s+[^\s"']+|\b[\w-]*(?:api_?key|password|passwd|token|secret)["']?\s*[:=]\s*["']?[^\s"']+/gi, '[redacted]')
+    .replace(/(\/\/[^\s:@/]+):[^\s@/]+@/g, '$1:[redacted]@')
     .replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/[ \t]+/g, ' ').trim().slice(0, limit);
 }
 const flat = (text: string, limit: number) => clean(text, limit).replace(/\s+/g, ' ');
@@ -76,7 +81,7 @@ export async function build(path: string): Promise<Built | undefined> {
     } else if (m.role === 'toolResult') {
       const at = calls.get(m.toolCallId);
       const size = Math.round(line.length / 102.4) / 10;
-      const result = m.isError ? `error L${n}: ${flat(text(m.content), CAP.error)}` : `ok L${n} ${size} KB`;
+      const result = `${m.isError ? 'error' : 'ok'} L${n} ${size} KB`; // the output itself stays in the raw file
       if (at !== undefined) digest[at] += ` ⇒ ${result}`;
     } else if (m.role === 'bashExecution') {
       digest.push(`L${n} user ran: ${flat(m.command ?? '', CAP.call)}`);
