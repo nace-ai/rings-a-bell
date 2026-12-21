@@ -8,7 +8,7 @@
 [![LinkedIn: Nace AI](https://img.shields.io/badge/-Nace_AI-0c9c78?labelColor=12120f&style=flat-square&logo=data:image/svg%2Bxml;base64,PHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU%2BTGlua2VkSW48L3RpdGxlPjxwYXRoIGZpbGw9IndoaXRlIiBkPSJNMjAuNDQ3IDIwLjQ1MmgtMy41NTR2LTUuNTY5YzAtMS4zMjgtLjAyNy0zLjAzNy0xLjg1Mi0zLjAzNy0xLjg1MyAwLTIuMTM2IDEuNDQ1LTIuMTM2IDIuOTM5djUuNjY3SDkuMzUxVjloMy40MTR2MS41NjFoLjA0NmMuNDc3LS45IDEuNjM3LTEuODUgMy4zNy0xLjg1IDMuNjAxIDAgNC4yNjcgMi4zNyA0LjI2NyA1LjQ1NXY2LjI4NnpNNS4zMzcgNy40MzNjLTEuMTQ0IDAtMi4wNjMtLjkyNi0yLjA2My0yLjA2NSAwLTEuMTM4LjkyLTIuMDYzIDIuMDYzLTIuMDYzIDEuMTQgMCAyLjA2NC45MjUgMi4wNjQgMi4wNjMgMCAxLjEzOS0uOTI1IDIuMDY1LTIuMDY0IDIuMDY1em0xLjc4MiAxMy4wMTlIMy41NTVWOWgzLjU2NHYxMS40NTJ6TTIyLjIyNSAwSDEuNzcxQy43OTIgMCAwIC43NzQgMCAxLjcyOXYyMC41NDJDMCAyMy4yMjcuNzkyIDI0IDEuNzcxIDI0aDIwLjQ1MUMyMy4yIDI0IDI0IDIzLjIyNyAyNCAyMi4yNzFWMS43MjlDMjQgLjc3NCAyMy4yIDAgMjIuMjIyIDBoLjAwM3oiLz48L3N2Zz4%3D)](https://www.linkedin.com/company/nace-ai/)
 
 [Why so simple](#why-so-simple) · [Results](#results) · [Quick start](#quick-start) · [How it works](#how-it-works) ·
-[Data](#data) · [Run it on your own sessions](bench/README.md)
+[Data](#data) · [Run it on your own sessions](bench/AGENTS.md)
 
 # The simplest memory there is
 
@@ -18,16 +18,16 @@ Your [pi](https://pi.dev) sessions already are the memory: every request, answer
 word. Rings a Bell writes no memory of its own. When your agent needs earlier work, Drex points it to the sessions
 and lines that hold it, and the agent reads them itself.
 
-<table>
-<tr>
-<td align="center"><h2>73%</h2>right&nbsp;session&nbsp;ranked&nbsp;first<br>among&nbsp;1,360&nbsp;sessions<br>embeddings&nbsp;58%&nbsp;·&nbsp;BM25&nbsp;35%</td>
-<td align="center"><h2>2.3×</h2>cheaper&nbsp;per&nbsp;answer&nbsp;than<br>grepping&nbsp;every&nbsp;session<br>79&nbsp;right&nbsp;of&nbsp;99,&nbsp;against&nbsp;72</td>
-<td align="center"><h2>4×</h2>fewer&nbsp;tokens&nbsp;read<br>by&nbsp;the&nbsp;agent<br>42k&nbsp;against&nbsp;170k</td>
-</tr>
-</table>
+**It finds the right past session more often than every other approach we tested:**
+[pi-sessions](https://www.npmjs.com/package/pi-sessions) (BM25 keyword search),
+[pi-hermes-memory](https://www.npmjs.com/package/pi-hermes-memory) (SQLite full-text search) and embeddings over
+every session. Among 1,360 real pi sessions it ranked the right one first 73% of the time; the best of the others
+managed 58%. With it, a pi agent answered questions about earlier work for less than half of what the same agent
+spent searching its session files itself. The numbers and how they were measured are in [Results](#results).
 
-Measured on one person's 1,360 real pi sessions, with 297 held-out requests. Every number is reproducible on your own
-sessions with [`bench/`](bench/README.md).
+**Try it on your own sessions.** The whole experiment runs on your machine, over your own pi sessions; none of ours are
+needed. Point your coding agent at [`bench/AGENTS.md`](bench/AGENTS.md): it checks your keys, asks before anything leaves
+your machine, runs every approach and reports your numbers next to ours.
 
 ## Why so simple
 
