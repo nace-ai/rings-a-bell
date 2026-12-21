@@ -1,15 +1,23 @@
 {
   "name": "@nace-ai/rings-a-bell",
   "version": "0.2.0",
-  "private": true,
   "description": "The simplest memory there is, for pi: your sessions stay the memory, Drex points to the ones a request needs, and your agent reads them itself.",
   "keywords": [
     "pi-package",
     "pi-extension",
     "pi",
+    "pi-coding-agent",
     "memory",
-    "drex"
+    "agent-memory",
+    "session-search",
+    "drex",
+    "nace"
   ],
+  "homepage": "https://github.com/nace-ai/rings-a-bell#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nace-ai/rings-a-bell.git"
+  },
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -18,6 +26,7 @@
   "files": [
     "pi/",
     "src/",
+    "CHANGELOG.md",
     "LICENSE",
     "README.md"
   ],
@@ -38,9 +47,7 @@
       "optional": true
     }
   },
-  "homepage": "https://github.com/nace-ai/rings-a-bell#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/nace-ai/rings-a-bell.git"
+  "publishConfig": {
+    "access": "public"
   }
 }

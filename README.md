@@ -90,9 +90,11 @@ unprompted is not measured yet.
 2. Install and set the key:
 
 ```bash
-pi install git:github.com/nace-ai/rings-a-bell
+pi install npm:@nace-ai/rings-a-bell
 export DREX_API_KEY=nace_sk_...
 ```
+
+To follow `main` instead of releases: `pi install git:github.com/nace-ai/rings-a-bell`.
 
 Rings a Bell needs pi 0.80.4 or later (tested on 1.9.1 and 1.10.0). At the next start, every session you already
 have is indexed in the background, with no model calls. Then ask about earlier work, or let the agent decide when to
