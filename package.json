@@ -13,6 +13,7 @@
     "drex",
     "nace"
   ],
+  "author": "Cheng Chi <cheng@nace.ai>",
   "homepage": "https://github.com/nace-ai/rings-a-bell#readme",
   "repository": {
     "type": "git",
