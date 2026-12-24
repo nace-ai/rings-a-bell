@@ -163,9 +163,9 @@ quoted the first 160 characters of failed tool output, and are rebuilt at the fi
 
 ## Drex
 
-Drex is Nace's decision model: a question and a state in, calibrated probabilities out. Drex Max v2 tied for second
-on the Artificial Analysis Decision Index at launch ([post](https://x.com/ArtificialAnlys/status/2132500597731676480))
-and is fifth of 39 today (20 Dec 2026).
+Drex is Nace's decision model: a question and a state in, calibrated probabilities out. It is the #1 decision model in
+the world right now: Drex Max v2.5, the model behind `drex-latest`, is first of 42 on the
+[Artificial Analysis Decision Index](https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index) (24 Dec 2026).
 
 ## Support
 
